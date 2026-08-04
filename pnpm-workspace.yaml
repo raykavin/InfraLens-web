@@ -1,0 +1,10 @@
+# Dependency install scripts pnpm may run. Anything not listed here fails
+# the install (pnpm's strict builds), so a new one gets a decision.
+allowBuilds:
+  # Firebase's postinstall only writes defaults for automatic initialization
+  # from environment variables; push initializes Firebase with the
+  # configuration the API returns, so it is not needed.
+  '@firebase/util': false
+  # protobufjs (used by Firebase products this app does not load) only
+  # checks its own version on install.
+  protobufjs: false
