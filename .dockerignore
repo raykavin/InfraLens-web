@@ -1,0 +1,6 @@
+# Build context of frontend/Dockerfile.
+node_modules
+dist
+.env
+.env.local
+.env.*.local
