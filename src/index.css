@@ -1,0 +1,357 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ================================================================== */
+/* infra-lens design system                                            */
+/* ================================================================== */
+/* An operations console in the language of CentoGrid: a deep navy canvas
+   (light: a cool grey one), flat cards with hairline borders and a faint
+   sheen, sharp corners, uppercase tracked eyebrows over titles set tight.
+   Green is the brand: primary actions, focus, the active navigation item
+   and the page kicker; status colours (green normal, amber attention, red
+   critical, grey off) always ship with an icon and a label. Cyan leads the
+   chart series. Typography is Inter when the system has it, else the
+   system UI face.
+
+   shadcn components read the semantic variables (--primary, --card, ...);
+   the extra tokens below (sidebar, control, status, shadows, control
+   heights) are shared by pages, charts and forms. Every colour has a light
+   and a dark value. */
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    /* Spacing in px: the root font is 14px, so the default rem unit would shrink every gap and padding. */
+    --spacing: 4px;
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-active: var(--sidebar-active);
+    --color-control: var(--control);
+    --color-raised: var(--raised);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-faint: var(--text-3);
+    --color-info: var(--info);
+    --color-info-text: var(--info-text);
+    --color-brand-text: var(--brand-text);
+    --color-status-good: var(--status-good);
+    --color-status-warning: var(--status-warning);
+    --color-status-serious: var(--status-serious);
+    --color-status-critical: var(--status-critical);
+    --color-status-neutral: var(--status-neutral);
+    /* Type scale in px (the root is 14px, so rem sizes would shrink):
+       2xs small labels, xs captions and badges, sm controls and table
+       cells, base body, md card titles, lg section titles, xl detail
+       titles, 2xl page titles, metric the large values. Nothing below 11px. */
+    --text-2xs: 11px;
+    --text-2xs--line-height: 1.3;
+    --text-xs: 12px;
+    --text-xs--line-height: 1.45;
+    --text-sm: 13px;
+    --text-sm--line-height: 1.5;
+    --text-base: 14px;
+    --text-base--line-height: 1.5;
+    --text-md: 15px;
+    --text-md--line-height: 1.35;
+    --text-lg: 17px;
+    --text-lg--line-height: 1.3;
+    --text-xl: 22px;
+    --text-xl--line-height: 1.2;
+    --text-2xl: 24px;
+    --text-2xl--line-height: 1.2;
+    --text-metric: 26px;
+    --text-metric--line-height: 1.1;
+    /* The state headline of the operations view, read from across a room. */
+    --text-hero: 36px;
+    --text-hero--line-height: 1.05;
+    /* Radius scale, sharp like the reference: chips 4px, controls 6px,
+       panels 8px, cards 10px, sheets 14px. */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 10px;
+    --radius-2xl: 14px;
+    --shadow-card: var(--shadow-card-value);
+    --shadow-pop: var(--shadow-pop-value);
+}
+
+/* ------------------------------------------------------------------ */
+/* Light theme                                                         */
+/* ------------------------------------------------------------------ */
+:root {
+    --background: #f3f6f8;
+    --foreground: #12202e;
+    --card: #ffffff;
+    --card-foreground: #12202e;
+    --popover: #ffffff;
+    --popover-foreground: #12202e;
+    /* Green: primary actions (dark text on it), focus, active navigation, healthy states. */
+    --primary: #7cc24a;
+    --primary-foreground: #0f1f06;
+    --accent-hover: #6cb23a;
+    --secondary: #eef2f5;
+    --secondary-foreground: #12202e;
+    --muted: #eef2f5;
+    --muted-foreground: #4f5d6d;
+    --accent: #eef2f5;
+    --accent-foreground: #12202e;
+    --destructive: #d12f31;
+    --border: #e1e6ec;
+    /* The edge of floating panels (dialogs): a step above the border. */
+    --panel-border: #d6dde5;
+    --input: #cfd7df;
+    /* Focus ring and green text (kickers, links): 5.2:1 on white. */
+    --ring: #2f7d14;
+    --brand-text: #2f7d14;
+    /* Links and informational text. */
+    --info: #0369a1;
+    --info-text: #2f7d14;
+
+    --sidebar: #ffffff;
+    --sidebar-active: #edf6e6;
+    --control: #f5f7f9;
+    /* The selected item of a tab list or segmented control, raised from its track. */
+    --raised: #ffffff;
+    --surface-2: #f7f9fb;
+    --surface-3: #eef2f5;
+    --input-bg: var(--control);
+    --seg-bg: #eef2f5;
+    --hover: rgba(18, 32, 46, 0.05);
+    --text-3: #65717f;
+    --selected-edge: transparent;
+    /* Card sheen and canvas glow: none on the light canvas. */
+    --card-sheen: none;
+    --canvas-image: none;
+
+    --shadow-card-value: 0 1px 2px rgba(18, 32, 46, 0.05);
+    --shadow-pop-value: 0 18px 44px rgba(18, 32, 46, 0.16), 0 2px 6px rgba(18, 32, 46, 0.08);
+
+    /* Chart series (validated categorical slots 1-8; see the dataviz
+       method) and the reserved status palette. */
+    --series-1: #0284c7;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --series-5: #ee7fac;
+    --series-6: #008a17;
+    --series-7: #6a4ce2;
+    --series-8: #ec4647;
+    --status-good: #2f7d14;
+    --status-warning: #a15c00;
+    --status-serious: #a15c00;
+    --status-critical: #d12f31;
+    --status-neutral: #64748b;
+
+    /* Control heights, one per size, the same on every page. */
+    --h-xs: 26px;
+    --h-sm: 30px;
+    --h: 36px;
+    --sidebar-w: 256px;
+    --sidebar-w-collapsed: 68px;
+    --appbar-h: 56px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark theme: slate canvas, cards one step lighter                    */
+/* ------------------------------------------------------------------ */
+.dark {
+    /* CentoGrid's operations console: deep navy, lime accent. */
+    --background: #050b12;
+    --foreground: #eef3f9;
+    --card: #0a1423;
+    --card-foreground: #eef3f9;
+    --popover: #0d192b;
+    --popover-foreground: #eef3f9;
+    --primary: #7cff3b;
+    --primary-foreground: #0b1a04;
+    --accent-hover: #9bff6b;
+    --secondary: #111f33;
+    --secondary-foreground: #eef3f9;
+    --muted: #111f33;
+    --muted-foreground: #aab4c5;
+    --accent: #111f33;
+    --accent-foreground: #eef3f9;
+    --destructive: #ff5c5e; /* 6.1:1 as text on the card */
+    --border: rgba(255, 255, 255, 0.08);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --input: rgba(255, 255, 255, 0.14);
+    --ring: #7cff3b;
+    --brand-text: #7cff3b;
+    --info: #38bdf8;
+    --info-text: #7cff3b;
+
+    --sidebar: #07111f;
+    --sidebar-active: rgba(124, 255, 59, 0.08);
+    --control: #081221;
+    --raised: #16263d;
+    --surface-2: #08111e;
+    --surface-3: #111f33;
+    --seg-bg: #081221;
+    --hover: rgba(255, 255, 255, 0.04);
+    --text-3: #7a879b;
+    --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 120px);
+    --canvas-image: radial-gradient(1100px 520px at 78% -8%, rgba(124, 255, 59, 0.06), transparent 62%),
+        radial-gradient(900px 480px at 8% 110%, rgba(14, 165, 233, 0.05), transparent 60%);
+
+    --shadow-card-value: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 10px 28px rgba(0, 0, 0, 0.28);
+    --shadow-pop-value: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+    --series-1: #0ea5e9;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --status-good: #4ade80;
+    --status-warning: #ffb020;
+    --status-serious: #ffb020;
+    --status-critical: #ff5c5e;
+    --status-neutral: #8b97a8;
+}
+
+/* Touch screens: controls as tall as a finger. */
+@media (pointer: coarse) {
+    :root {
+        --h-xs: 32px;
+        --h-sm: 36px;
+        --h: 40px;
+    }
+}
+
+/* More contrast asked: stronger edges. */
+@media (prefers-contrast: more) {
+    :root,
+    .dark {
+        --border: var(--input);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Utilities                                                           */
+/* ------------------------------------------------------------------ */
+
+/* Solid card: every panel, tile, card and toolbar. */
+@utility panel {
+    border: 1px solid var(--border);
+    background: var(--card-sheen), var(--card);
+    box-shadow: var(--shadow-card-value);
+}
+
+/* Context line over a title (e.g. "Uso atual", "Coleta SSH"): muted,
+   uppercase and tracked, as in the reference's section labels. */
+@utility eyebrow {
+    color: var(--muted-foreground);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* The page's one green line over its title. */
+@utility kicker {
+    color: var(--brand-text);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+/* Label over a value (facts, KPI captions, table heads): muted, sentence case. */
+@utility meta-label {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+/* The reference's control-room backdrop: a faint grid fading out, with a
+   green glow; for the sign-in and splash screens. */
+@utility grid-backdrop {
+    background-color: var(--background);
+    background-image: radial-gradient(900px 480px at 85% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 65%),
+        linear-gradient(to right, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px);
+    background-size: auto, 48px 48px, 48px 48px;
+}
+
+/* The NOC wall: a server in critical state glows in the critical colour.
+   Static on purpose: dozens of cards on a wall must stay legible and cheap.
+   Important: it overrides the card's own border and shadow (panel). */
+@utility glow-critical {
+    border-color: color-mix(in srgb, var(--status-critical) 75%, transparent) !important;
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--status-critical) 45%, transparent),
+        0 0 14px -4px color-mix(in srgb, var(--status-critical) 40%, transparent) !important;
+}
+
+/* An indeterminate progress line (splash). */
+@keyframes progress-sweep {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(300%);
+    }
+}
+
+/* Figures: tabular digits in the UI face, so values don't shift as they change. */
+@utility num {
+    font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    html {
+        @apply font-sans;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+        background: var(--background);
+        scroll-padding-top: 1rem;
+    }
+    body {
+        @apply bg-background text-foreground;
+        background-image: var(--canvas-image);
+        background-attachment: fixed;
+    }
+    h1,
+    h2,
+    h3 {
+        letter-spacing: -0.015em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
