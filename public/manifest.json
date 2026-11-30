@@ -1,0 +1,17 @@
+{
+    "name": "infra-lens",
+    "short_name": "infra-lens",
+    "description": "Monitoramento contínuo de servidores Linux",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#3b82f6",
+    "icons": [
+        {
+            "src": "/favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ]
+}
