@@ -25,7 +25,8 @@ function Tile({ icon: Icon, eyebrow, children }: { icon: typeof Cpu; eyebrow: st
 export function ContainerVitals({ c }: { c: ContainerDetail }) {
   const { docker } = useThresholds()
   const since = c.removed_at ?? (c.state === 'running' ? c.started_at : c.finished_at)
-  const cpuShare = c.cpu_percent != null && c.cpu_capacity ? (c.cpu_percent / c.cpu_capacity) * 100 : null
+  // cpu_percent is per CPU (100 = one CPU) and cpu_capacity a CPU count, so their ratio is already the share in %
+  const cpuShare = c.cpu_percent != null && c.cpu_capacity ? c.cpu_percent / c.cpu_capacity : null
   const explicitLimit = c.mem_limit_source === 'explicit'
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -45,7 +46,7 @@ export function ContainerVitals({ c }: { c: ContainerDetail }) {
       <Tile icon={Cpu} eyebrow="CPU">
         <p className="num text-2xl leading-none font-semibold">{formatPercent(c.cpu_percent)}</p>
         <MetricBar
-          label={c.cpu_capacity != null ? `de ${formatPercent(c.cpu_capacity)} possíveis` : 'capacidade desconhecida'}
+          label={c.cpu_capacity != null ? `de ${formatPercent(c.cpu_capacity * 100)} possíveis` : 'capacidade desconhecida'}
           name="CPU em relação à capacidade do container"
           value={cpuShare}
           warning={docker.cpu.warning}

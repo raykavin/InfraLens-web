@@ -559,6 +559,7 @@ export type Container = {
   last_sample_at: string | null
   /** Per CPU: 200 = two full cores. */
   cpu_percent: number | null
+  /** CPUs the container may use: its limit, or the host CPUs (4 = 400%). */
   cpu_capacity: number | null
   mem_used_bytes: number | null
   mem_limit_bytes: number | null

@@ -39,7 +39,7 @@ const container = (over: Partial<Container>): Container => ({
   removed_at: null,
   last_sample_at: '2026-12-04T10:00:00Z',
   cpu_percent: 150,
-  cpu_capacity: 400,
+  cpu_capacity: 4,
   mem_used_bytes: GiB,
   mem_limit_bytes: 8 * GiB,
   mem_limit_source: 'host',
@@ -94,6 +94,8 @@ describe('container metric cells', () => {
   it('shows CPU above 100% and memory against host or explicit limit', () => {
     const { rerender } = render(<CpuValue c={container({})} />)
     expect(screen.getByText('150%')).toBeInTheDocument()
+    // cpu_capacity is a CPU count (backend contract): 4 CPUs = 400%
+    expect(screen.getByText('de 400% possíveis')).toBeInTheDocument()
     rerender(<MemoryValue c={container({})} />)
     expect(screen.getByText(/sem limite \(host 8 GiB\)/)).toBeInTheDocument()
     rerender(<MemoryValue c={container({ mem_limit_source: 'explicit', mem_limit_bytes: 2 * GiB, mem_percent: 50 })} />)

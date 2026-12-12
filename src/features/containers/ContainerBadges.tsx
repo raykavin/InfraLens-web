@@ -51,7 +51,7 @@ export function CpuValue({ c }: { c: Container }) {
   return (
     <span className="num">
       {formatPercent(c.cpu_percent)}
-      {c.cpu_capacity != null && <span className="block text-xs text-muted-foreground">de {formatPercent(c.cpu_capacity)} possíveis</span>}
+      {c.cpu_capacity != null && <span className="block text-xs text-muted-foreground">de {formatPercent(c.cpu_capacity * 100)} possíveis</span>}
     </span>
   )
 }
