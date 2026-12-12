@@ -5,7 +5,7 @@
   <img src="https://raw.githubusercontent.com/raykavin/InfraLens/main/docs/images/logo.svg" alt="InfraLens logo" width="420">
 </picture>
 
-[Platform](https://github.com/raykavin/InfraLens) | [API](https://github.com/raykavin/InfraLens-api) | [Server install](https://github.com/raykavin/InfraLens-deploy/blob/main/docker/README.md) | [Screenshots](https://github.com/raykavin/InfraLens#screenshots)
+[Platform](https://github.com/raykavin/InfraLens) | [API](https://github.com/raykavin/InfraLens-api) | [Server install](https://github.com/raykavin/InfraLens-deploy#readme) | [Screenshots](https://github.com/raykavin/InfraLens#screenshots)
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](tsconfig.app.json)
