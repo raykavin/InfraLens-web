@@ -24,11 +24,7 @@ import { useCan } from '@/features/auth/hooks'
 import { useServers } from '@/features/servers/hooks'
 import { CheckList, type CheckOption } from './CheckList'
 import { useRecipients, useSaveRule, useWebhooks } from './hooks'
-
-// Backend notification.KnownKinds, in its order. Docker kinds (vo.AlertKind.IsDocker)
-// only reach users whose SSO roles also allow containers:read.
-const hostKinds = ['unavailable', 'collection_failure', 'cpu', 'memory', 'swap', 'disk', 'inodes']
-const dockerKinds = ['container_stopped', 'container_unhealthy', 'container_restarts', 'container_cpu', 'container_memory', 'docker_collection']
+import { coversDocker as hearsContainers, dockerKinds, hostKinds } from './ruleKinds'
 
 // shortcut: offers the first 100 servers and webhooks (the API's page cap); a searchable picker when installations outgrow it.
 const firstPage = { page: 1, per_page: 100 }
@@ -54,7 +50,11 @@ const list = (text: string) =>
 const toMinutes = (seconds: number) => String(seconds / 60)
 const toSeconds = (minutes: string) => Math.round(Number(minutes) * 60) || 0
 
+/** Every container (no Docker filter, the API's empty lists), or only the projects, services and containers typed. */
+type DockerScope = 'all' | 'some'
+
 function initial(r?: NotificationRule) {
+  const filtered = Boolean(r && r.compose_projects.length + r.services.length + r.containers.length > 0)
   return {
     name: r?.name ?? '',
     description: r?.description ?? '',
@@ -69,6 +69,7 @@ function initial(r?: NotificationRule) {
     compose_projects: r?.compose_projects.join(', ') ?? '',
     services: r?.services.join(', ') ?? '',
     containers: r?.containers.join(', ') ?? '',
+    docker_scope: (filtered ? 'some' : 'all') as DockerScope,
     cooldown: toMinutes(r?.cooldown_seconds ?? 0),
     repeat: toMinutes(r?.repeat_seconds ?? 0),
     webhook_ids: r?.webhook_ids ?? [],
@@ -138,11 +139,27 @@ function RuleForm({ rule, onDone }: { rule?: NotificationRule; onDone: () => voi
   if (fields.repeat_seconds) fields.repeat_seconds = 'Use 0 ou de 15 a 10080 minutos (7 dias).'
   const general = save.isError && Object.keys(fields).length === 0 ? errorMessage(save.error) : ''
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }))
-  const coversDocker = form.kinds.length === 0 || form.kinds.some((k) => dockerKinds.includes(k))
+  const coversDocker = hearsContainers(form.kinds)
+  // "Only the chosen ones" with nothing typed would quietly mean every container.
+  const [dockerMissing, setDockerMissing] = useState(false)
+  const dockerFilters =
+    form.docker_scope === 'all'
+      ? { compose_projects: [], services: [], containers: [] }
+      : { compose_projects: list(form.compose_projects), services: list(form.services), containers: list(form.containers) }
+  const setDocker = <K extends 'compose_projects' | 'services' | 'containers' | 'docker_scope'>(k: K, v: (typeof form)[K]) => {
+    set(k, v)
+    setDockerMissing(false)
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
+    const typed = dockerFilters.compose_projects.length + dockerFilters.services.length + dockerFilters.containers.length
+    if (form.docker_scope === 'some' && typed === 0) {
+      setDockerMissing(true)
+      requestAnimationFrame(() => document.getElementById('rule-projects')?.focus())
+      return
+    }
     const body: NotificationRuleRequest = {
       name: form.name,
       description: form.description,
@@ -154,9 +171,7 @@ function RuleForm({ rule, onDone }: { rule?: NotificationRule; onDone: () => voi
       on_recovery: form.on_recovery,
       server_ids: form.server_ids,
       tags: list(form.tags),
-      compose_projects: list(form.compose_projects),
-      services: list(form.services),
-      containers: list(form.containers),
+      ...dockerFilters,
       cooldown_seconds: toSeconds(form.cooldown),
       repeat_seconds: toSeconds(form.repeat),
       webhook_ids: form.webhook_ids,
@@ -283,21 +298,54 @@ function RuleForm({ rule, onDone }: { rule?: NotificationRule; onDone: () => voi
         <FormField id="rule-tags" label="Tags" error={fields.tags} hint="Separadas por vírgula; vale o servidor com pelo menos uma delas.">
           <Input value={form.tags} onChange={(e) => set('tags', e.target.value)} autoComplete="off" spellCheck={false} placeholder="producao, web" />
         </FormField>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FormField id="rule-projects" label="Projetos Compose" error={fields.compose_projects}>
-            <Input value={form.compose_projects} onChange={(e) => set('compose_projects', e.target.value)} autoComplete="off" spellCheck={false} />
-          </FormField>
-          <FormField id="rule-services" label="Serviços" error={fields.services}>
-            <Input value={form.services} onChange={(e) => set('services', e.target.value)} autoComplete="off" spellCheck={false} />
-          </FormField>
-          <FormField id="rule-containers" label="Containers" error={fields.containers}>
-            <Input value={form.containers} onChange={(e) => set('containers', e.target.value)} autoComplete="off" spellCheck={false} />
-          </FormField>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Os filtros Docker, separados por vírgula, valem só para alertas de containers: com qualquer um preenchido, a regra deixa de
-          notificar alertas de servidores.
-        </p>
+        <fieldset className="space-y-3">
+          <legend className="mb-1.5 text-sm font-medium">Containers</legend>
+          <SegmentedControl
+            label="Containers que a regra acompanha"
+            value={form.docker_scope}
+            onChange={(v) => setDocker('docker_scope', v)}
+            options={[
+              { value: 'all', label: 'Todos os containers' },
+              { value: 'some', label: 'Só os escolhidos' },
+            ]}
+          />
+          {!coversDocker ? (
+            <p className="text-xs text-muted-foreground">Os tipos marcados não incluem alertas de containers: esta escolha não muda nada.</p>
+          ) : form.docker_scope === 'all' ? (
+            <p className="text-xs text-muted-foreground">
+              Todos os containers dos servidores escolhidos acima, inclusive os que aparecerem depois, sem precisar listá-los; a regra
+              continua notificando os alertas dos próprios servidores.
+            </p>
+          ) : null}
+          {form.docker_scope === 'some' && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField
+                  id="rule-projects"
+                  label="Projetos Compose"
+                  error={fields.compose_projects ?? (dockerMissing ? 'Informe pelo menos um projeto, serviço ou container, ou escolha Todos os containers.' : undefined)}
+                >
+                  <Input
+                    value={form.compose_projects}
+                    onChange={(e) => setDocker('compose_projects', e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </FormField>
+                <FormField id="rule-services" label="Serviços" error={fields.services}>
+                  <Input value={form.services} onChange={(e) => setDocker('services', e.target.value)} autoComplete="off" spellCheck={false} />
+                </FormField>
+                <FormField id="rule-containers" label="Containers" error={fields.containers}>
+                  <Input value={form.containers} onChange={(e) => setDocker('containers', e.target.value)} autoComplete="off" spellCheck={false} />
+                </FormField>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Separados por vírgula; vale o container que atender a todos os campos preenchidos. Com qualquer um preenchido, a regra
+                deixa de notificar alertas de servidores.
+              </p>
+            </>
+          )}
+        </fieldset>
       </Section>
 
       <Section title="Repetição">
