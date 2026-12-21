@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
+import { appPath, basePath } from '@/lib/basePath'
 import type { PushDevice, PushFirebase, PushStatus, PushSubscribeRequest, PushTestResult } from '@/api/types'
 
 /** Thrown when the user did not grant the notification permission. */
@@ -126,7 +127,7 @@ async function browserToken(config: PushFirebase, reg: ServiceWorkerRegistration
 /** Permission, service worker and FCM token of this browser; only ever run from the user's click. */
 async function registerBrowser(config: PushFirebase): Promise<string> {
   if ((await Notification.requestPermission()) !== 'granted') throw new Error(PERMISSION_NOT_GRANTED)
-  await navigator.serviceWorker.register('/sw.js')
+  await navigator.serviceWorker.register(appPath('sw.js'), { scope: basePath() })
   return browserToken(config, await navigator.serviceWorker.ready)
 }
 

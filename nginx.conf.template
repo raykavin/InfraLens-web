@@ -1,5 +1,17 @@
 # Served by the frontend image (nginx). ${API_UPSTREAM} is filled in at
 # container start by the nginx image's envsubst step.
+
+# The path the app is served under. A proxy in front that serves it under a
+# prefix says so in X-Forwarded-Prefix (e.g. /infra/abc/) and strips the
+# prefix from the requests it forwards; the prefix becomes the page's
+# <base href>, which every URL of the app is relative to. Only plain path
+# segments are taken, so it can never point at another site; anything else,
+# or no header, is the site root.
+map $http_x_forwarded_prefix $app_base {
+    default "/";
+    "~^(?<prefix>(/[A-Za-z0-9_-]+)+)/?$" "$prefix/";
+}
+
 server {
     listen 80;
     server_name _;
@@ -39,8 +51,12 @@ server {
         try_files $uri =404;
     }
 
-    # Single-page application: unknown paths load index.html.
+    # Single-page application: unknown paths load index.html, with the base
+    # path of the page (see the map above).
     location / {
+        sub_filter '<base href="/"' '<base href="$app_base"';
+        sub_filter_once on;
+        add_header Vary "X-Forwarded-Prefix" always;
         add_header Cache-Control "no-cache" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;

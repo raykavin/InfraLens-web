@@ -15,9 +15,11 @@ import { WebhooksPage } from '@/features/notifications/WebhooksPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { ServersPage } from '@/features/servers/ServersPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { routerBasename } from '@/lib/basePath'
 import { Layout } from './Layout'
 import { RouteError } from './RouteError'
 
+// Served at the site root or under a proxy's prefix (lib/basePath).
 export const router = createBrowserRouter([
   { path: 'login', element: <LoginPage />, errorElement: <RouteError /> },
   {
@@ -108,4 +110,4 @@ export const router = createBrowserRouter([
       },
     ],
   },
-])
+], { basename: routerBasename() })

@@ -25,8 +25,8 @@ export type PageNotice = {
 
 type WorkerMessage = { type: 'push'; notice: PageNotice } | { type: 'navigate'; url: string }
 
-/** A path of this application; anything else (another origin, "//host") is refused. */
-function appPath(v: unknown): string | null {
+/** A route of this application; anything else (another origin, "//host") is refused. */
+function asRoute(v: unknown): string | null {
   return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : null
 }
 
@@ -38,7 +38,7 @@ function readMessage(data: unknown): WorkerMessage | null {
   if (typeof data !== 'object' || data === null) return null
   const m = data as Record<string, unknown>
   if (m.type === 'infra-lens/navigate') {
-    const url = appPath(m.url)
+    const url = asRoute(m.url)
     return url ? { type: 'navigate', url } : null
   }
   if (m.type !== 'infra-lens/push' || typeof m.notice !== 'object' || m.notice === null) return null
@@ -46,7 +46,7 @@ function readMessage(data: unknown): WorkerMessage | null {
   const actions = (Array.isArray(n.actions) ? (n.actions as unknown[]) : []).flatMap((a) => {
     if (typeof a !== 'object' || a === null) return []
     const { action, title, url } = a as Record<string, unknown>
-    const path = appPath(url)
+    const path = asRoute(url)
     return str(action) && str(title) && path ? [{ action: str(action), title: str(title), url: path }] : []
   })
   return {
@@ -54,7 +54,7 @@ function readMessage(data: unknown): WorkerMessage | null {
     notice: {
       title: str(n.title) || 'infra-lens',
       body: str(n.body),
-      url: appPath(n.url) ?? '/',
+      url: asRoute(n.url) ?? '/',
       tag: str(n.tag),
       test: n.test === true,
       actions,
