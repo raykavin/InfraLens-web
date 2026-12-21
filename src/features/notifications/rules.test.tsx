@@ -133,6 +133,64 @@ describe('Regras de notificação', () => {
     ])
   }, 15_000) // about 3 s of interactions alone: slow when all test files run in parallel
 
+  it('covers every container unless the user chooses some, and then wants at least one', async () => {
+    const bodies: { compose_projects: string[]; services: string[]; containers: string[] }[] = []
+    mockApi({
+      ...choices,
+      'POST /notification-rules/search': () => page([]),
+      'POST /notification-rules': (body) => {
+        bodies.push(body as (typeof bodies)[number])
+        return { status: 201, body: { success: true, data: { ...rule, ...(body as object) } } }
+      },
+    })
+    const user = userEvent.setup()
+    await openNewForm(user)
+    await user.click(screen.getByLabelText(/^Ana Souza/))
+
+    const scope = screen.getByRole('group', { name: 'Containers que a regra acompanha' })
+    expect(within(scope).getByRole('button', { name: 'Todos os containers' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/sem precisar listá-los/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Projetos Compose')).not.toBeInTheDocument()
+
+    await user.click(within(scope).getByRole('button', { name: 'Só os escolhidos' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    const projects = screen.getByLabelText('Projetos Compose')
+    expect(await screen.findByText(/Informe pelo menos um projeto, serviço ou container/)).toBeInTheDocument()
+    await waitFor(() => expect(projects).toHaveFocus())
+    expect(bodies).toHaveLength(0)
+
+    await user.type(projects, 'shop')
+    expect(screen.queryByText(/Informe pelo menos um projeto/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ compose_projects: ['shop'], services: [], containers: [] })
+  })
+
+  it('opens a rule with Docker filters on the chosen ones, and drops them when switched to every container', async () => {
+    const bodies: unknown[] = []
+    const filtered = { ...rule, compose_projects: ['shop'], containers: ['shop-web-1'] }
+    mockApi({
+      ...choices,
+      'POST /notification-rules/search': () => page([filtered]),
+      'PATCH /notification-rules/1': (body) => {
+        bodies.push(body)
+        return ok({ ...filtered, ...(body as object) })
+      },
+    })
+    const user = userEvent.setup()
+    renderWithProviders(<RulesPage />, '/notifications/rules')
+    expect(await screen.findByText('1 servidor · tags prod · Docker shop, shop-web-1')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Editar Produção' }))
+
+    const scope = await screen.findByRole('group', { name: 'Containers que a regra acompanha' })
+    expect(within(scope).getByRole('button', { name: 'Só os escolhidos' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Projetos Compose')).toHaveValue('shop')
+    await user.click(within(scope).getByRole('button', { name: 'Todos os containers' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ compose_projects: [], services: [], containers: [] })
+  })
+
   it('shows the errors of the API next to the fields', async () => {
     mockApi({
       ...choices,
@@ -214,7 +272,7 @@ describe('Regras de notificação', () => {
     const row = (await screen.findByText('Produção')).closest('tr') as HTMLElement
     expect(within(row).getByText('CPU, Container parado')).toBeInTheDocument()
     expect(within(row).getByText('Só crítico · abertura, recuperação · lembrete a cada 15 min')).toBeInTheDocument()
-    expect(within(row).getByText('1 servidor · tags prod')).toBeInTheDocument()
+    expect(within(row).getByText('1 servidor · tags prod · todos os containers')).toBeInTheDocument()
     expect(within(row).getByText('2 webhooks')).toBeInTheDocument()
     expect(within(row).getByText('1 usuário')).toBeInTheDocument()
 

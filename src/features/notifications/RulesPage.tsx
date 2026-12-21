@@ -19,6 +19,7 @@ import { badgeClass, badgeIconClass } from '@/lib/status'
 import { useCan } from '@/features/auth/hooks'
 import { useDeleteRule, useRules } from './hooks'
 import { RuleFormDialog } from './RuleFormDialog'
+import { coversDocker } from './ruleKinds'
 
 const defaults = { query: '' }
 
@@ -47,7 +48,8 @@ function scope(r: NotificationRule): string {
   if (r.tags.length) parts.push(`tags ${r.tags.join(', ')}`)
   const docker = [...r.compose_projects, ...r.services, ...r.containers]
   if (docker.length) parts.push(`Docker ${docker.join(', ')}`)
-  return parts.length ? parts.join(' · ') : 'Todos os servidores'
+  const servers = parts.length ? parts.join(' · ') : 'Todos os servidores'
+  return docker.length === 0 && coversDocker(r.kinds) ? `${servers} · todos os containers` : servers
 }
 
 function Status({ enabled }: { enabled: boolean }) {
