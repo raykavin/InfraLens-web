@@ -18,7 +18,7 @@ export function AuditTable() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Operações administrativas com usuário, data, alvo e resultado. Eventos anteriores ao login por SSO não têm usuário.
+        Operações administrativas com usuário, data, alvo e resultado.
       </p>
       <SearchInput
         label="Buscar por operação, alvo ou usuário"

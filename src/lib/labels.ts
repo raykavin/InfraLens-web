@@ -152,6 +152,11 @@ const auditOperationLabels: Record<string, string> = {
   'notification_rule.create': 'Regra de notificação criada',
   'notification_rule.update': 'Regra de notificação editada',
   'notification_rule.delete': 'Regra de notificação removida',
+  'auth.setup': 'Primeiro acesso: administrador criado',
+  'auth.password.change': 'Senha alterada pelo próprio usuário',
+  'user.create': 'Usuário criado',
+  'user.update': 'Usuário editado',
+  'user.password.reset': 'Senha de usuário redefinida',
 }
 
 export function auditOperationLabel(code: string): string {
@@ -313,7 +318,8 @@ export const permissionLabel: Record<Permission, string> = {
   'settings:write': 'Alterar as configurações gerais',
   'notifications:read': 'Ver notificações',
   'notifications:write': 'Gerenciar notificações',
-  'users:read': 'Ver usuários',
+  'users:read': 'Ver os usuários',
+  'users:write': 'Administrar usuários e senhas',
   'audit:read': 'Ver a auditoria',
   'account:self': 'Gerenciar a própria conta',
   'access:read': 'Ver os acessos',
@@ -369,9 +375,8 @@ const platformReasons: Record<string, string> = {
   failing: 'A maioria das entregas falhou (24 h)',
   some_failed: 'Algumas entregas falharam (24 h)',
   suppressed: 'Entregas suprimidas por excesso (24 h)',
-  no_sso: 'Sem SSO: todos entram como administrador',
-  provider_unreachable: 'Provedor de SSO inacessível',
-  revalidation_failing: 'Revalidação de sessões falhando',
+  setup_required: 'Primeiro acesso pendente: quem abrir a plataforma cria o administrador',
+  locked_accounts: 'Contas bloqueadas por senhas erradas',
   low_volume: 'Pouco tráfego para avaliar erros',
   server_errors: 'Erros 5xx acima do normal',
   no_servers: 'Nenhum servidor cadastrado',

@@ -56,7 +56,7 @@ function status(over: Partial<PlatformStatus> = {}): PlatformStatus {
       ],
     },
     retention: { ...verdict, last_run_at: at, removed: 10, failed: false, interval_seconds: 3600 },
-    auth: { ...verdict, reasons: ['no_sso'], sso: false, provider_ready: null, active_sessions: 1, revalidation_failing: null },
+    auth: { ...verdict, setup_required: false, active_sessions: 1, locked_accounts: 0 },
     key_operations: { running: 0, succeeded: 1, failed: 0 },
     fleet: {
       ...verdict,

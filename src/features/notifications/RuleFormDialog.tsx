@@ -88,7 +88,8 @@ function Warning({ children }: { children: ReactNode }) {
 
 /** Why a chosen user would receive nothing, or less than the rule covers. */
 function recipientNote(u: NotificationRecipient, docker: boolean): ReactNode {
-  if (!u.alerts) return <Warning>Os papéis no SSO não permitem ver alertas: não recebe nada.</Warning>
+  if (u.disabled) return <Warning>Conta desativada: não recebe nada.</Warning>
+  if (!u.alerts) return <Warning>O perfil não permite ver alertas: não recebe nada.</Warning>
   return (
     <>
       {u.email && <span className="block break-all">{u.email}</span>}
