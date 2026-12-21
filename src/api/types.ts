@@ -383,7 +383,7 @@ export type AuditEvent = {
   actor: string
 }
 
-/** "resource:action" permissions granted through SSO roles (backend internal/domain/access). */
+/** "resource:action" permissions granted by the account's profile (backend internal/domain/access). */
 export type Permission =
   | 'monitoring:read'
   | 'system:read'
@@ -402,6 +402,7 @@ export type Permission =
   | 'notifications:read'
   | 'notifications:write'
   | 'users:read'
+  | 'users:write'
   | 'audit:read'
   | 'account:self'
   | 'access:read'
@@ -410,18 +411,42 @@ export type Permission =
 export type Profile = 'viewer' | 'operator' | 'admin'
 
 export type Session = {
-  /** subject: the user's identifier in the SSO. */
-  user: { id: number; subject: string; name: string; email: string; username: string }
-  /** Recognized SSO roles. */
-  roles: string[]
+  user: { id: number; username: string; name: string; email: string }
+  /** The account's profile (one). */
   profiles: Profile[]
   permissions: Permission[]
   expires_at: string
-  /** false when no SSO is configured: every visitor is the default administrator and signing out has no effect. */
-  sso: boolean
 }
 
-export type Logout = { logout_url: string }
+export type LoginRequest = { username: string; password: string }
+
+/** required: no account has a password yet; the first access creates the administrator. */
+export type SetupStatus = { required: boolean }
+export type SetupRequest = { username: string; name: string; password: string }
+
+export type PasswordChangeRequest = { current_password: string; new_password: string }
+
+/** An account as administrators see it: never its password. */
+export type User = {
+  id: number
+  username: string
+  name: string
+  email: string
+  profile: Profile
+  disabled: boolean
+  /** Refused until locked_until after repeated wrong passwords; a password reset unlocks it. */
+  locked: boolean
+  locked_until: string | null
+  has_password: boolean
+  password_changed_at: string | null
+  last_login_at: string | null
+  created_at: string
+}
+
+export type UserCreateRequest = { username: string; name: string; email: string; profile: Profile; password: string }
+/** The username never changes. */
+export type UserUpdateRequest = { name: string; email: string; profile: Profile; disabled: boolean }
+export type PasswordResetRequest = { password: string }
 
 export type Overview = {
   servers: number
@@ -659,12 +684,10 @@ export type SettingsRequest = { overrides: Record<string, number | null>; expect
 /** The signed-in user's preference document (key → JSON value). */
 export type Preferences = { values: Record<string, unknown>; updated_at: string | null }
 
-export type AccessProfile = { id: Profile; permissions: Permission[]; sso_roles: string[] }
+export type AccessProfile = { id: Profile; permissions: Permission[] }
 
+/** The built-in profiles; each account has one. */
 export type AccessCatalog = {
-  issuer: string
-  roles_claim: string
-  revalidate_seconds: number
   profiles: AccessProfile[]
 }
 
@@ -792,7 +815,7 @@ export type NotificationRule = {
 
 export type NotificationRuleRequest = Omit<NotificationRule, 'id' | 'created_at' | 'updated_at' | 'updated_by'>
 
-/** A user rules can notify (signed in at least once); alerts and containers come from the SSO roles of their last sign-in. */
+/** An account rules can notify; alerts and containers come from its profile (a disabled account receives nothing). */
 export type NotificationRecipient = {
   id: number
   name: string
@@ -801,7 +824,9 @@ export type NotificationRecipient = {
   containers: boolean
   /** Browsers with push enabled; with 0 nothing reaches the user. */
   devices: number
-  last_login_at: string
+  /** A disabled account receives nothing. */
+  disabled: boolean
+  last_login_at: string | null
 }
 
 export const deliveryStatuses = ['pending', 'processing', 'accepted', 'failed', 'exhausted', 'suppressed'] as const
@@ -927,11 +952,13 @@ export type PlatformStatus = {
     channels: PlatformChannel[]
   }
   retention: PlatformVerdict & { last_run_at: string | null; removed: number; failed: boolean; interval_seconds: number }
+  /** Counts are null when they could not be read. */
   auth: PlatformVerdict & {
-    sso: boolean
-    provider_ready: boolean | null
+    /** No account has a password yet: the first access creates the administrator. */
+    setup_required: boolean | null
     active_sessions: number | null
-    revalidation_failing: number | null
+    /** Locked after repeated wrong passwords. */
+    locked_accounts: number | null
   }
   key_operations: { running: number; succeeded: number; failed: number }
   fleet: PlatformVerdict & {

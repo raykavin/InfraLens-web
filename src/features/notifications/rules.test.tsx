@@ -23,9 +23,9 @@ const webhook = (id: number, name: string, enabled = true): Webhook => ({
 })
 
 const recipients: NotificationRecipient[] = [
-  { id: 1, name: 'Ana Souza', email: 'ana@example.test', alerts: true, containers: true, devices: 2, last_login_at: '2026-12-01T10:00:00Z' },
-  { id: 2, name: 'Bruno Lima', email: '', alerts: false, containers: false, devices: 1, last_login_at: '2026-12-01T10:00:00Z' },
-  { id: 3, name: 'Carla Dias', email: '', alerts: true, containers: false, devices: 0, last_login_at: '2026-12-01T10:00:00Z' },
+  { id: 1, name: 'Ana Souza', email: 'ana@example.test', alerts: true, containers: true, devices: 2, disabled: false, last_login_at: '2026-12-01T10:00:00Z' },
+  { id: 2, name: 'Bruno Lima', email: '', alerts: false, containers: false, devices: 1, disabled: false, last_login_at: '2026-12-01T10:00:00Z' },
+  { id: 3, name: 'Carla Dias', email: '', alerts: true, containers: false, devices: 0, disabled: false, last_login_at: null },
 ]
 
 const rule: NotificationRule = {
@@ -86,7 +86,7 @@ describe('Regras de notificação', () => {
     const user = userEvent.setup()
     await openNewForm(user)
 
-    expect(screen.getByText(/não permitem ver alertas/)).toBeInTheDocument() // Bruno: no recognized role
+    expect(screen.getByText(/O perfil não permite ver alertas/)).toBeInTheDocument() // Bruno: a profile without alerts
     expect(screen.getByText(/Nenhum navegador com push/)).toBeInTheDocument() // Carla: no browser yet
     expect(screen.getByText(/Sem acesso a containers/)).toBeInTheDocument() // Carla: every kind includes containers
     expect(screen.getByRole('checkbox', { name: 'Carla Dias' })).toHaveAccessibleDescription(/Nenhum navegador com push/)

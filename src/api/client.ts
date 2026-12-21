@@ -48,6 +48,15 @@ const fieldMessages: [RegExp, string][] = [
   [/^at most (\d+) tags$/, 'No máximo $1 tags'],
   [/^invalid tag "(.+)" \(.*\)$/, 'Tag inválida "$1": use letras, dígitos e _ . : / -, até 40 caracteres'],
   [/^must have at least (\d+) characters$/, 'Use pelo menos $1 caracteres'],
+  [/^is taken$/, 'Já está em uso'],
+  [/^is incorrect$/, 'Senha atual incorreta'],
+  [/^must not be the username$/, 'Não use o nome de usuário como senha'],
+  [/^must differ from the current password$/, 'Use uma senha diferente da atual'],
+  [/^must have 2 to 64 letters, digits, dots, hyphens or underscores, starting with a letter or digit$/,
+    'Use de 2 a 64 letras, dígitos, ponto, hífen ou sublinhado, começando por letra ou dígito'],
+  [/^is not a valid e-mail$/, 'E-mail inválido'],
+  [/^must be viewer, operator or admin$/, 'Escolha um perfil'],
+  [/^must be 0 \(off\) or 1 \(on\)$/, 'Use ligado ou desligado'],
   [/^is repeated$/, 'Repetido'],
   [/^must be an http or https URL$/, 'Informe uma URL http ou https'],
   [/^must be an https URL$/, 'Informe uma URL https'],
@@ -108,6 +117,11 @@ export class ApiError extends Error {
 
 const configured = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
+/**
+ * The URL of an API path ("/servers"). An API on another origin
+ * (VITE_API_BASE_URL, development) is used as configured; on the app's own
+ * origin it lives under the app's base path (a proxy may serve it under a prefix).
+ */
 export function apiUrl(path: string): string {
   return configured ? `${configured}/api/v1${path}` : `${appPath('api/v1')}${path}`
 }
@@ -117,11 +131,6 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]) : ''
 }
 
-/**
- * The URL of an API path ("/servers"). An API on another origin
- * (VITE_API_BASE_URL, development) is used as configured; on the app's own
- * origin it lives under the app's base path (a proxy may serve it under a prefix).
- */
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export async function request<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {

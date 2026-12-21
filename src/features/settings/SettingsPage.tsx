@@ -54,7 +54,7 @@ function Config() {
         <AlertDescription>
           <p>
             Os parâmetros operacionais (coleta, incidentes, alertas, Docker e retenção) mudam na aba Parâmetros e valem sem reiniciar. Banco,
-            SSO, cookies, chave mestra, exposição da API, releitura dos cadastros e filtros de sistemas de arquivos vêm de{' '}
+            login e cookies, chave mestra, exposição da API, releitura dos cadastros e filtros de sistemas de arquivos vêm de{' '}
             <code>{s.config_file}</code>: altere o arquivo e reinicie a API.
           </p>
         </AlertDescription>

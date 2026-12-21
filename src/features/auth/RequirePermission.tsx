@@ -13,7 +13,7 @@ export function RequirePermission({ perm, children }: { perm: Permission; childr
       <PageHeader title="Acesso restrito" />
       <EmptyState
         title="Seu perfil não inclui esta área"
-        description="Os perfis vêm dos papéis atribuídos a você no SSO. Peça ao administrador do provedor de identidade se precisar deste acesso."
+        description="Seu perfil é definido por um administrador da plataforma, em Acessos. Peça a ele se precisar desta área."
       />
     </>
   )

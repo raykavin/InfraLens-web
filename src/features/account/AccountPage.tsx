@@ -18,6 +18,7 @@ import { useCan, useSession } from '@/features/auth/hooks'
 import { useContainerGrouping, useContainerView } from '@/features/containers/hooks'
 import { useServerDensity, useServerView } from '@/features/overview/hooks'
 import { useDashboardLayout } from '@/features/overview/useDashboardLayout'
+import { ChangePassword } from './ChangePassword'
 import { PushDevices } from './PushDevices'
 import { SyncStatus } from './SyncStatus'
 
@@ -45,24 +46,20 @@ function Identity() {
   const can = useCan()
   if (q.isPending) return <LoadingState rows={4} />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-  const { user, roles, profiles, expires_at } = q.data
+  const { user, profiles, expires_at } = q.data
   return (
     <section aria-labelledby="identity-title" className="panel space-y-4 rounded-xl p-5">
       <SectionHead
         id="identity-title"
-        eyebrow="SSO"
+        eyebrow="Conta"
         title="Identidade"
-        subtitle="Vem do provedor de identidade da organização; seus dados e papéis são alterados lá."
+        subtitle="Nome, e-mail e perfil são alterados por um administrador, em Acessos."
       />
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <Item label="Nome">{user.name || '—'}</Item>
         <Item label="Usuário">{user.username || '—'}</Item>
         <Item label="E-mail">{user.email || '—'}</Item>
-        <Item label="Identificador no SSO">
-          <code className="text-xs break-all">{user.subject}</code>
-        </Item>
-        <Item label="Papéis reconhecidos">{roles.length ? roles.join(', ') : '—'}</Item>
-        <Item label="Perfis">{profiles.map((p) => profileLabel[p] ?? p).join(', ') || '—'}</Item>
+        <Item label="Perfil">{profiles.map((p) => profileLabel[p] ?? p).join(', ') || '—'}</Item>
         <Item label="Sessão válida até">{formatDateTime(expires_at)}</Item>
       </dl>
       {can('access:read') && (
@@ -237,12 +234,13 @@ export function AccountPage() {
       <PageHeader
         eyebrow="Plataforma"
         title="Minha conta"
-        description="Sua identidade no SSO, as suas preferências e os navegadores em que você recebe notificações."
+        description="Sua conta e sua senha, as suas preferências e os navegadores em que você recebe notificações."
       />
       {/* grid-cols-1 (minmax(0, 1fr)) lets the column shrink below fixed-width controls on a phone. */}
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="grid gap-4">
           <Identity />
+          <ChangePassword />
           <PushDevices />
         </div>
         <Preferences />

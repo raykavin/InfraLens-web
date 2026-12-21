@@ -1,7 +1,6 @@
 import { Database, KeyRound, Recycle, Send, Server, Boxes, Cpu } from 'lucide-react'
 import type { PlatformCollector, PlatformStatus } from '@/api/types'
 import { formatBytes, formatDuration, formatNumber, formatRelative, unavailable } from '@/lib/format'
-import { platformStateLabel } from '@/lib/labels'
 import { ComponentCard, type Fact } from './ComponentCard'
 import { shown } from './platformState'
 import { PlatformStateMark } from './PlatformStateMark'
@@ -111,14 +110,13 @@ export function ComponentsGrid({ status: s, stale, now }: { status: PlatformStat
           icon={KeyRound}
           verdict={shown(au, stale)}
           facts={[
-            { label: 'Modo', value: au.sso ? 'SSO (OIDC)' : 'Sem SSO' },
-            ...(au.sso
-              ? [{ label: 'Provedor', value: au.provider_ready ? platformStateLabel.normal : 'Inacessível' }]
-              : []),
+            { label: 'Modo', value: 'Contas locais (usuário e senha)' },
+            {
+              label: 'Primeiro acesso',
+              value: au.setup_required == null ? unavailable : au.setup_required ? 'Pendente' : 'Concluído',
+            },
             { label: 'Sessões ativas', value: au.active_sessions == null ? unavailable : formatNumber(au.active_sessions) },
-            ...(au.sso
-              ? [{ label: 'Revalidações falhando', value: au.revalidation_failing == null ? unavailable : formatNumber(au.revalidation_failing) }]
-              : []),
+            { label: 'Contas bloqueadas', value: au.locked_accounts == null ? unavailable : formatNumber(au.locked_accounts) },
           ]}
         />
       </div>

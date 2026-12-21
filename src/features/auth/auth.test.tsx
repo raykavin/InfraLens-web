@@ -1,5 +1,5 @@
 import { useQuery, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, renderHook, screen, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -21,24 +21,110 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>
 }
 
-// Path and query only: the API origin depends on VITE_API_BASE_URL.
-const loginHref = () => {
-  const u = new URL(screen.getByRole('link', { name: 'Entrar com SSO' }).getAttribute('href') ?? '', 'http://app.test')
-  return u.pathname + u.search
+/** The login route and, elsewhere, where the app went. */
+function renderLogin(route: string) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="*" element={<Where />} />
+    </Routes>,
+    route,
+  )
 }
 
 describe('LoginPage', () => {
-  it('explains a denied login and starts the SSO flow back to the requested page', async () => {
-    mockApi({ 'GET /auth/session': noSession })
-    renderWithProviders(<LoginPage />, '/login?erro=sem-acesso&next=%2Fservers%2F3%3Ftab%3Ddocker')
-    expect(await screen.findByRole('alert')).toHaveTextContent('não tem um perfil de acesso')
-    expect(loginHref()).toBe('/api/v1/auth/login?redirect_uri=%2Fservers%2F3%3Ftab%3Ddocker')
+  it('signs in with a username and password and goes back to the requested page', async () => {
+    let signedIn = false
+    const logins: unknown[] = []
+    mockApi({
+      'GET /auth/session': () => (signedIn ? ok(sessionAs('viewer')) : noSession()),
+      'GET /auth/setup': () => ok({ required: false }),
+      'POST /auth/login': (body) => {
+        logins.push(body)
+        signedIn = true
+        return { status: 204, body: undefined }
+      },
+    })
+    const user = userEvent.setup()
+    renderLogin('/login?next=%2Fservers%2F3%3Ftab%3Ddocker&sessao=encerrada')
+
+    expect(await screen.findByText(/Sua sessão terminou/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Usuário'), 'ana')
+    await user.type(screen.getByLabelText('Senha'), 'senha longa da ana')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent('/servers/3?tab=docker')
+    expect(logins).toEqual([{ username: 'ana', password: 'senha longa da ana' }])
   })
 
-  it('never offers an external destination', () => {
-    mockApi({ 'GET /auth/session': noSession })
-    renderWithProviders(<LoginPage />, '/login?next=%2F%2Fevil.test%2F')
-    expect(loginHref()).toBe('/api/v1/auth/login?redirect_uri=%2F')
+  it('explains wrong credentials and a disabled account', async () => {
+    let answer = fail(401, [{ code: 'ERR_INVALID_CREDENTIALS', message: 'Invalid username or password' }])
+    mockApi({
+      'GET /auth/session': noSession,
+      'GET /auth/setup': () => ok({ required: false }),
+      'POST /auth/login': () => answer,
+    })
+    const user = userEvent.setup()
+    renderLogin('/login')
+
+    await user.type(await screen.findByLabelText('Usuário'), 'ana')
+    await user.type(screen.getByLabelText('Senha'), 'errada')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha incorretos')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus())
+
+    answer = fail(403, [{ code: 'ERR_ACCOUNT_DISABLED', message: 'This account is disabled' }])
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByText(/Esta conta está desativada/)).toBeInTheDocument()
+  })
+
+  it('creates the administrator at the first access', async () => {
+    let signedIn = false
+    const setups: unknown[] = []
+    mockApi({
+      'GET /auth/session': () => (signedIn ? ok(sessionAs('admin')) : noSession()),
+      'GET /auth/setup': () => ok({ required: !signedIn }),
+      'POST /auth/setup': (body) => {
+        setups.push(body)
+        signedIn = true
+        return { status: 204, body: undefined }
+      },
+    })
+    const user = userEvent.setup()
+    renderLogin('/login')
+
+    expect(await screen.findByRole('heading', { name: 'Criar o administrador' })).toBeInTheDocument()
+    expect(screen.getByText(/será a administradora da plataforma/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Usuário'), 'admin')
+    await user.type(screen.getByLabelText('Nome'), 'Ana Souza')
+    await user.type(screen.getByLabelText('Senha'), 'uma senha bem longa')
+    await user.type(screen.getByLabelText('Confirmar a senha'), 'outra senha')
+    await user.click(screen.getByRole('button', { name: 'Criar administrador e entrar' }))
+    expect(await screen.findByText('As senhas não conferem')).toBeInTheDocument()
+    expect(setups).toHaveLength(0)
+
+    await user.clear(screen.getByLabelText('Confirmar a senha'))
+    await user.type(screen.getByLabelText('Confirmar a senha'), 'uma senha bem longa')
+    await user.click(screen.getByRole('button', { name: 'Criar administrador e entrar' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent('/')
+    expect(setups).toEqual([{ username: 'admin', name: 'Ana Souza', password: 'uma senha bem longa' }])
+  })
+
+  it('never goes to an external destination', async () => {
+    let signedIn = false
+    mockApi({
+      'GET /auth/session': () => (signedIn ? ok(sessionAs('viewer')) : noSession()),
+      'GET /auth/setup': () => ok({ required: false }),
+      'POST /auth/login': () => {
+        signedIn = true
+        return { status: 204, body: undefined }
+      },
+    })
+    const user = userEvent.setup()
+    renderLogin('/login?next=%2F%2Fevil.test%2F')
+    await user.type(await screen.findByLabelText('Usuário'), 'ana')
+    await user.type(screen.getByLabelText('Senha'), 'senha longa da ana')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent(/^\/$/)
   })
 
   it('goes straight to the destination when already signed in', async () => {
@@ -114,7 +200,7 @@ describe('Layout', () => {
       'GET /auth/session': () => ok(sessionAs('viewer')),
       'POST /auth/logout': (b) => {
         logouts.push(b)
-        return ok({ logout_url: '' })
+        return { status: 204, body: undefined }
       },
     })
     render(
@@ -193,11 +279,12 @@ describe('Layout sidebar', () => {
 })
 
 describe('UserBlock', () => {
-  it('says when no SSO is configured and offers no sign-out', async () => {
-    mockApi({ 'GET /auth/session': () => ok({ ...sessionAs('admin'), sso: false }) })
+  it('shows the user, their profile and the sign-out', async () => {
+    mockApi({ 'GET /auth/session': () => ok(sessionAs('admin')) })
     renderWithProviders(<UserBlock />)
-    expect(await screen.findByText('SSO não configurado')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Ana Souza')).toBeInTheDocument()
+    expect(screen.getByText('Administrador')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
   })
 })
 

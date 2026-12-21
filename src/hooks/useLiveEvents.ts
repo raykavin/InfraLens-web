@@ -56,7 +56,7 @@ function openStream(emit: (type: string, data: string) => void, report: (update:
   const source = new EventSource(apiUrl('/events'), { withCredentials: true })
   const onEvent = (msg: MessageEvent<string>) => {
     if (msg.type === 'resync') report(() => 'live')
-    // The session ended (logout, expiry, SSO access removed): stop reconnecting.
+    // The session ended (logout, expiry, a new password, a disabled account): stop reconnecting.
     if (msg.type === 'session_expired') source.close()
     emit(msg.type, msg.data)
   }

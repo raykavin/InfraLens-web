@@ -29,6 +29,7 @@ const admin: Permission[] = [
   'notifications:read',
   'notifications:write',
   'users:read',
+  'users:write',
   'audit:read',
 ]
 const grants: Record<Profile, Permission[]> = { viewer, operator, admin }
@@ -36,12 +37,10 @@ const grants: Record<Profile, Permission[]> = { viewer, operator, admin }
 /** A session with one built-in profile (mirrors backend internal/domain/access). */
 export function sessionAs(profile: Profile): Session {
   return {
-    user: { id: 1, subject: 'ana-sub', name: 'Ana Souza', email: 'ana@example.test', username: 'ana' },
-    roles: [`il-${profile}`],
+    user: { id: 1, name: 'Ana Souza', email: 'ana@example.test', username: 'ana' },
     profiles: [profile],
     permissions: grants[profile],
     expires_at: '2030-01-01T00:00:00Z',
-    sso: true,
   }
 }
 export const fail = (status: number, errors: { code: string; message: string; details?: Record<string, unknown> }[]) => ({

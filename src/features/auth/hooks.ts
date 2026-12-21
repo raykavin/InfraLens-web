@@ -1,12 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, ApiError, errorMessage } from '@/api/client'
-import type { Logout, Permission, Session } from '@/api/types'
+import type { LoginRequest, Permission, Session, SetupRequest, SetupStatus } from '@/api/types'
 import { disablePushHere } from '@/features/account/push'
+import { appPath } from '@/lib/basePath'
 
 export const sessionKey = ['session'] as const
 
-/** The signed-in user and their effective permissions, re-read periodically to follow SSO role changes. */
+/** The signed-in user and their effective permissions, re-read periodically to follow profile changes. */
 export function useSession() {
   return useQuery({
     queryKey: sessionKey,
@@ -26,18 +27,47 @@ export function isUnauthenticated(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401
 }
 
+/** Signs in with a username and password; the session comes back as an HttpOnly cookie. */
+export function useLogin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (req: LoginRequest) => api.post<void>('/auth/login', req),
+    onSuccess: () => qc.invalidateQueries({ queryKey: sessionKey }),
+  })
+}
+
+/** Whether the first access (which creates the administrator) is still pending. */
+export function useSetupStatus() {
+  return useQuery({
+    queryKey: ['auth', 'setup'],
+    queryFn: ({ signal }) => api.get<SetupStatus>('/auth/setup', signal),
+    staleTime: 0,
+  })
+}
+
+/** The first access: creates the administrator and signs them in. */
+export function useSetup() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (req: SetupRequest) => api.post<void>('/auth/setup', req),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['auth', 'setup'] })
+      await qc.invalidateQueries({ queryKey: sessionKey })
+    },
+  })
+}
+
 /**
  * Turns push off in this browser (best effort, never holding sign-out for
- * more than a few seconds), ends the session, then leaves through the
- * provider's logout when it has one.
+ * more than a few seconds), ends the session and goes to the login page.
  */
 export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       await Promise.race([disablePushHere().catch(() => undefined), new Promise((done) => setTimeout(done, 3000))])
-      return api.post<Logout>('/auth/logout')
+      await api.post<void>('/auth/logout')
     },
-    onSuccess: (r) => window.location.assign(r.logout_url || '/login'),
+    onSuccess: () => window.location.assign(appPath('login')),
     onError: (err) => toast.error(errorMessage(err)),
   })
 }
