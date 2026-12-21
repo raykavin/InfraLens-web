@@ -12,8 +12,12 @@
 // page shows it as a toast, with the details it reads through the API. When
 // no page takes it in time (none visible, the sign-in screen, an older
 // build), it becomes a system notification with the same actions.
+//
+// The app may sit at the site root or under a proxy's prefix: its root is
+// this worker's scope (registered with the app's base path), and every app
+// path ("/alerts?alerta=1") is resolved against it, never the site root.
 
-const ICON = '/favicon.svg'
+const icon = () => new URL('favicon.svg', self.registration.scope).href
 // How long a visible page has to take a message before it becomes a system
 // notification, and to answer whether it navigated after a click.
 const REPLY_TIMEOUT_MS = 1500
@@ -38,19 +42,23 @@ function readData(event) {
 const text = (v) => (typeof v === 'string' ? v : '')
 
 /**
- * A path of this origin for any link, "/" otherwise: the backend sends only
- * paths, but a click must never open another site under the platform's
+ * An app path for any link, "/" otherwise: the backend sends only paths of
+ * the app, but a click must never open another site under the platform's
  * name, whatever the message says.
  */
 function safePath(link) {
+  const probe = 'https://app.invalid'
   try {
-    const url = new URL(text(link) || '/', self.location.origin)
-    if (url.origin !== self.location.origin) return '/'
+    const url = new URL(text(link) || '/', `${probe}/`)
+    if (url.origin !== probe) return '/'
     return `${url.pathname}${url.search}${url.hash}`
   } catch {
     return '/'
   }
 }
+
+/** The full URL of an app path, under the app's root. */
+const hrefOf = (path) => new URL(path.replace(/^\/+/, ''), self.registration.scope).href
 
 function readActions(raw) {
   try {
@@ -96,13 +104,8 @@ function windows() {
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true })
 }
 
-function isOwn(client) {
-  try {
-    return new URL(client.url).origin === self.location.origin
-  } catch {
-    return false
-  }
-}
+// A page of this app: under its root, not another app of the same site.
+const isOwn = (client) => typeof client.url === 'string' && client.url.startsWith(self.registration.scope)
 
 self.addEventListener('push', (event) => {
   event.waitUntil(
@@ -127,7 +130,7 @@ self.addEventListener('push', (event) => {
       const actions = notice.actions.slice(0, MAX_ACTIONS)
       await self.registration.showNotification(notice.title, {
         body: notice.body,
-        icon: ICON,
+        icon: icon(),
         // A newer notice of the same alert replaces the previous one and alerts again.
         tag: notice.tag || undefined,
         renotify: Boolean(notice.tag),
@@ -138,15 +141,15 @@ self.addEventListener('push', (event) => {
   )
 })
 
-// Opens only pages of this origin. A page already there is focused; an
-// open page of the platform goes there unless it has unsaved edits (it
-// says so), and otherwise a new window opens, so nothing typed is lost.
+// Opens only pages of this app. A page already there is focused; an open
+// page of the platform goes there unless it has unsaved edits (it says so),
+// and otherwise a new window opens, so nothing typed is lost.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
   const chosen = event.action && Array.isArray(data.actions) ? data.actions.find((a) => a.action === event.action) : null
   const path = safePath(chosen ? chosen.url : data.url)
-  const href = new URL(path, self.location.origin).href
+  const href = hrefOf(path)
 
   event.waitUntil(
     (async () => {
@@ -158,7 +161,7 @@ self.addEventListener('notificationclick', (event) => {
         await page.focus().catch(() => undefined)
         if ((await ask([page], { type: 'infra-lens/navigate', url: path })) === 'navigated') return
       }
-      return self.clients.openWindow(path)
+      return self.clients.openWindow(href)
     })(),
   )
 })

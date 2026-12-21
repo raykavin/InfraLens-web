@@ -7,6 +7,9 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Relative URLs, resolved against the page's <base href>: the same build serves
+  // the site root or a proxy's prefix (src/lib/basePath.ts).
+  base: './',
   resolve: {
     // shadcn/ui convention; mirrored in tsconfig.app.json "paths".
     alias: { '@': path.resolve(import.meta.dirname, './src') },

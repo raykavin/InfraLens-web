@@ -1,6 +1,8 @@
 // The only place that calls fetch: base URL, cookies, CSRF header,
 // envelope parsing and error normalization.
 
+import { appPath } from '@/lib/basePath'
+
 export type ApiFieldError = {
   code: string
   message: string
@@ -104,10 +106,10 @@ export class ApiError extends Error {
   }
 }
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+const configured = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
 export function apiUrl(path: string): string {
-  return `${baseUrl}/api/v1${path}`
+  return configured ? `${configured}/api/v1${path}` : `${appPath('api/v1')}${path}`
 }
 
 function csrfToken(): string {
@@ -115,6 +117,11 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]) : ''
 }
 
+/**
+ * The URL of an API path ("/servers"). An API on another origin
+ * (VITE_API_BASE_URL, development) is used as configured; on the app's own
+ * origin it lives under the app's base path (a proxy may serve it under a prefix).
+ */
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export async function request<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
