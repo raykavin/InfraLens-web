@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { ApiError, errorMessage } from '@/api/client'
 import type { SettingField, Settings, SettingsRequest } from '@/api/types'
 import { SectionHead } from '@/components/SectionHead'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -43,18 +44,24 @@ const meta = (f: SettingField) => fieldMeta[f.key] as FieldMeta
 /** What a field shows: its own saved value, else the inherited one (normally the value in use). */
 const shown = (f: SettingField) => toInput(meta(f), f.override ?? f.inherited)
 const focusLater = (target: () => HTMLElement | null) => requestAnimationFrame(() => target()?.focus())
+/** Focuses a field: its input, or the selected option of a choice. */
+const focusField = (key: string) =>
+  focusLater(() => {
+    const el = document.getElementById(inputId(key))
+    return el?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? el
+  })
 
 /**
  * The overrides to save. Untouched fields keep their own value (even one that
  * now equals the inherited value: a server pair keeps both levels), a typed
  * value equal to the inherited one inherits again, restored fields inherit,
- * and fields this form doesn't edit are sent back as they are.
+ * and fields this form doesn't edit or doesn't show are sent back as they are.
  */
-function overrides(all: SettingField[], d: Draft, pairs: boolean): Record<string, number | null> {
+function overrides(all: SettingField[], d: Draft, pairs: boolean, hidden: (f: SettingField) => boolean): Record<string, number | null> {
   const out: Record<string, number | null> = {}
   for (const f of all) {
     const m = fieldMeta[f.key]
-    if (!m) {
+    if (!m || hidden(f)) {
       out[f.key] = f.override
     } else if (d.restored.includes(f.key)) {
       out[f.key] = null
@@ -84,6 +91,8 @@ function Field(props: {
   own: string
   canEdit: boolean
   pairs: boolean
+  /** The typed value of another field of the form. */
+  get: (key: string) => string | undefined
   onChange: (v: string) => void
   onRestore: () => void
 }) {
@@ -93,13 +102,34 @@ function Field(props: {
   const custom = props.stored || value !== toInput(m, f.inherited)
   const target = props.pairs ? `${m.label.split(':')[0]} (alerta e crítico)` : m.label
   const described = [error && `${id}-error`, m.unit && `${id}-unit`, `${id}-hint`].filter(Boolean).join(' ')
+  const hint = [m.choices?.[value === '1' ? 1 : 0].hint, typeof m.hint === 'function' ? m.hint(props.get) : m.hint].filter(Boolean)
   return (
-    <div className="min-w-0 space-y-1.5">
-      <Label htmlFor={id} className="leading-snug">
-        {m.label}
-      </Label>
-      <div className="flex items-center gap-2">
-        {m.flag ? (
+    <div className={cn('min-w-0 space-y-1.5', m.wide && 'sm:col-span-2 xl:col-span-4')}>
+      {m.choices ? (
+        <p id={`${id}-label`} className="text-sm leading-snug font-medium">
+          {m.label}
+        </p>
+      ) : (
+        <Label htmlFor={id} className="leading-snug">
+          {m.label}
+        </Label>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {m.choices ? (
+          <SegmentedControl
+            id={id}
+            label={m.label}
+            labelledBy={`${id}-label`}
+            describedBy={described}
+            value={value === '1' ? '1' : '0'}
+            options={[
+              { value: '0', label: m.choices[0].label },
+              { value: '1', label: m.choices[1].label },
+            ]}
+            onChange={props.onChange}
+            disabled={!canEdit}
+          />
+        ) : m.flag ? (
           <Switch
             id={id}
             name={f.key}
@@ -151,7 +181,11 @@ function Field(props: {
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
         {custom && <span className="font-medium text-foreground">{own} · </span>}
         {inherited[0].toUpperCase() + inherited.slice(1)}: {display(m, f.inherited)}
-        {m.hint && <span className="block">{m.hint}</span>}
+        {hint.map((h) => (
+          <span key={h} className="block">
+            {h}
+          </span>
+        ))}
       </p>
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive">
@@ -178,8 +212,19 @@ export function SettingsForm({ settings, inherited, own, canEdit, pairs = false,
 
   const current = () => Object.fromEntries(fields.map((f) => [f.key, shown(f)]))
   const valueOf = (f: SettingField) => draft?.values[f.key] ?? shown(f)
+  const get = (key: string) => {
+    const f = fields.find((x) => x.key === key)
+    return f && valueOf(f)
+  }
+  // A field that depends on another one (the persistent connection's) is out of the form, and of the save, while hidden.
+  const hidden = (f: SettingField) => {
+    const w = fieldMeta[f.key]?.showWhen
+    return w !== undefined && get(w.key) !== undefined && get(w.key) !== w.value
+  }
   const changed = draft
-    ? fields.filter((f) => draft.values[f.key] !== draft.initial[f.key] || (draft.restored.includes(f.key) && f.override !== null))
+    ? fields.filter(
+        (f) => !hidden(f) && (draft.values[f.key] !== draft.initial[f.key] || (draft.restored.includes(f.key) && f.override !== null)),
+      )
     : []
   // During a save, the refresh its own change triggers may arrive before the response.
   const outdated = refused || (!saving && draft !== null && settings.updated_at !== draft.base)
@@ -197,7 +242,7 @@ export function SettingsForm({ settings, inherited, own, canEdit, pairs = false,
     const keys = pairs ? [f.key, twin(f.key)] : [f.key]
     const targets = fields.filter((x) => keys.includes(x.key))
     edit(Object.fromEntries(targets.map((x) => [x.key, toInput(meta(x), x.inherited)])), targets.map((x) => x.key))
-    focusLater(() => document.getElementById(inputId(f.key))) // the restore button goes away
+    focusField(f.key) // the restore button goes away
   }
   const reset = () => {
     setDraft(null)
@@ -207,7 +252,7 @@ export function SettingsForm({ settings, inherited, own, canEdit, pairs = false,
   const showErrors = (e: Record<string, string>) => {
     setErrors(e)
     const first = fields.find((f) => e[f.key])
-    if (first) focusLater(() => document.getElementById(inputId(first.key)))
+    if (first) focusField(first.key)
   }
 
   async function submit(ev: FormEvent) {
@@ -221,7 +266,7 @@ export function SettingsForm({ settings, inherited, own, canEdit, pairs = false,
     if (Object.keys(invalid).length) return showErrors(invalid)
     setSaving(true)
     try {
-      await save({ overrides: overrides(settings.fields, draft, pairs), expected_updated_at: draft.base ?? NEVER_SAVED })
+      await save({ overrides: overrides(settings.fields, draft, pairs, hidden), expected_updated_at: draft.base ?? NEVER_SAVED })
       reset()
       toast.success('Alterações salvas; valem sem reiniciar a API.')
       focusLater(() => status.current)
@@ -238,21 +283,24 @@ export function SettingsForm({ settings, inherited, own, canEdit, pairs = false,
 
   const grid = (fs: SettingField[]) => (
     <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-      {fs.map((f) => (
-        <Field
-          key={f.key}
-          f={f}
-          value={valueOf(f)}
-          stored={f.override !== null && (!draft || (!draft.restored.includes(f.key) && draft.values[f.key] === draft.initial[f.key]))}
-          error={errors[f.key]}
-          inherited={inherited}
-          own={own}
-          canEdit={canEdit}
-          pairs={pairs}
-          onChange={(v) => edit({ [f.key]: v })}
-          onRestore={() => restore(f)}
-        />
-      ))}
+      {fs
+        .filter((f) => !hidden(f))
+        .map((f) => (
+          <Field
+            key={f.key}
+            f={f}
+            value={valueOf(f)}
+            stored={f.override !== null && (!draft || (!draft.restored.includes(f.key) && draft.values[f.key] === draft.initial[f.key]))}
+            error={errors[f.key]}
+            inherited={inherited}
+            own={own}
+            canEdit={canEdit}
+            pairs={pairs}
+            get={get}
+            onChange={(v) => edit({ [f.key]: v })}
+            onRestore={() => restore(f)}
+          />
+        ))}
     </div>
   )
 
@@ -274,7 +322,7 @@ export function SettingsForm({ settings, inherited, own, canEdit, pairs = false,
               className="mt-2"
               onClick={() => {
                 reset()
-                focusLater(() => document.getElementById(inputId(fields[0]?.key ?? '')))
+                focusField(fields[0]?.key ?? '')
               }}
             >
               Descartar minhas alterações

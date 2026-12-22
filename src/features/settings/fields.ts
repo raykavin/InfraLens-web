@@ -25,10 +25,22 @@ export type FieldMeta = {
   integer?: boolean
   /** On (1) or off (0), edited with a switch. */
   flag?: boolean
-  hint?: string
+  /** A flag edited as a choice between two named options: off (0), then on (1). */
+  choices?: readonly [Choice, Choice]
+  /** Shown, and saved, only while another field has this value in the form. */
+  showWhen?: { key: string; value: string }
+  /** Takes a whole row of its section. */
+  wide?: boolean
+  /** Static, or written from the form's current values (`get` returns a field's typed value). */
+  hint?: string | ((get: (key: string) => string | undefined) => string)
 }
 
-const seconds = (label: string, group: GroupId, max: number, min = 1, hint?: string): FieldMeta => ({
+export type Choice = { label: string; hint: string }
+
+const PERSISTENT = 'monitoring.persistent_connections'
+const whenPersistent = { key: PERSISTENT, value: '1' }
+
+const seconds = (label: string, group: GroupId, max: number, min = 1, hint?: FieldMeta['hint']): FieldMeta => ({
   label,
   group,
   factor: 1,
@@ -58,16 +70,52 @@ function pair(prefix: string, name: string, make: (label: string) => FieldMeta):
 }
 
 export const fieldMeta: Record<string, FieldMeta> = {
-  'monitoring.collect_interval': seconds(
-    'Intervalo de coleta',
-    'collection',
-    86400,
-    10,
-    'Maior que a soma dos tempos limite, para duas coletas do mesmo servidor nunca se sobreporem.',
+  [PERSISTENT]: {
+    label: 'Conexão SSH das coletas',
+    group: 'collection',
+    factor: 1,
+    unit: '',
+    min: 0,
+    max: 1,
+    integer: true,
+    flag: true,
+    wide: true,
+    choices: [
+      {
+        label: 'Uma por coleta',
+        hint: 'Cada coleta abre uma conexão, faz o login, coleta e fecha. Nada fica aberto entre as coletas.',
+      },
+      {
+        label: 'Persistente',
+        hint: 'Cada servidor mantém uma conexão aberta entre as coletas, usada também pela coleta Docker: sem um login a cada coleta. Se ela cair, é refeita na coleta seguinte.',
+      },
+    ],
+  },
+  'monitoring.collect_interval': seconds('Intervalo de coleta', 'collection', 86400, 5, (get) =>
+    get(PERSISTENT) === '1'
+      ? 'Maior que o tempo limite de comando, para duas coletas do mesmo servidor nunca se sobreporem.'
+      : 'Maior que a soma dos tempos limite, para duas coletas do mesmo servidor nunca se sobreporem.',
   ),
-  'monitoring.connect_timeout': seconds('Tempo limite de conexão', 'collection', 600),
+  'monitoring.connect_timeout': seconds('Tempo limite de conexão', 'collection', 600, 1, (get) =>
+    get(PERSISTENT) === '1' ? 'Vale ao abrir ou refazer a conexão e para a resposta de cada verificação.' : '',
+  ),
   'monitoring.command_timeout': seconds('Tempo limite de comando', 'collection', 600),
   'monitoring.max_concurrent': count('Coletas simultâneas', 'collection', 1000),
+  'monitoring.keepalive_interval': {
+    ...seconds(
+      'Verificar a conexão aberta a cada',
+      'collection',
+      600,
+      5,
+      'Sem resposta dentro do tempo limite de conexão, ela é fechada e refeita na coleta seguinte. Também evita que firewalls derrubem a conexão ociosa.',
+    ),
+    showWhen: whenPersistent,
+  },
+  'monitoring.connection_max_age': {
+    ...minutes('Renovar a conexão a cada', 'collection', 1440),
+    showWhen: whenPersistent,
+    hint: 'Depois desse tempo, a conexão é trocada por um novo login: uma chave removida do servidor deixa de valer também para a conexão aberta.',
+  },
   'monitoring.confirm_failures': count('Falhas seguidas para abrir incidente', 'incidents'),
   'monitoring.recovery_successes': count('Sucessos seguidos para encerrar incidente', 'incidents'),
   ...pair('alerts.cpu', 'CPU', (l) => percent(l, 'alerts')),
@@ -129,9 +177,11 @@ export const spokenUnit = (unit: string) => spoken[unit] ?? unit
 /** The value with its unit, for hints ("60 s", "30 dias", "ligado"). */
 export const display = (m: FieldMeta, value: number) =>
   m.flag
-    ? value === 1
-      ? 'ligado'
-      : 'desligado'
+    ? m.choices
+      ? m.choices[value === 1 ? 1 : 0].label
+      : value === 1
+        ? 'ligado'
+        : 'desligado'
     : `${round(value / m.factor).toLocaleString('pt-BR')}${m.unit === '%' ? '%' : m.unit ? ` ${m.unit}` : ''}`
 
 /** Why a typed value can't be saved, if it can't. */

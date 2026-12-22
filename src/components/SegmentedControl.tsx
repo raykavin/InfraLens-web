@@ -9,12 +9,23 @@ type Props<T extends string> = {
   onChange: (v: T) => void
   iconOnly?: boolean
   disabled?: boolean
+  id?: string
+  /** A visible label to name the group by, instead of `label`. */
+  labelledBy?: string
+  describedBy?: string
 }
 
 /** Small exclusive choice (view, density, theme): a group of pressed-state buttons. */
-export function SegmentedControl<T extends string>({ label, value, options, onChange, iconOnly, disabled }: Props<T>) {
+export function SegmentedControl<T extends string>({ label, value, options, onChange, iconOnly, disabled, id, labelledBy, describedBy }: Props<T>) {
   return (
-    <div role="group" aria-label={label} className="inline-flex h-(--h) shrink-0 items-center rounded-lg border bg-control p-[3px]">
+    <div
+      id={id}
+      role="group"
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      className="inline-flex h-(--h) shrink-0 items-center rounded-lg border bg-control p-[3px]"
+    >
       {options.map((o) => {
         const Icon = o.icon
         const active = o.value === value
