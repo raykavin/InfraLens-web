@@ -88,15 +88,96 @@ describe('Configurações gerais', () => {
     )
   })
 
+  describe('SSH connection of the collections', () => {
+    const connection = (maxAge: number | null = null): Settings => ({
+      fields: [
+        field('monitoring.persistent_connections', 'flag', 0),
+        field('monitoring.collect_interval', 'seconds', 60),
+        field('monitoring.connect_timeout', 'seconds', 10),
+        field('monitoring.command_timeout', 'seconds', 20),
+        field('monitoring.keepalive_interval', 'seconds', 15),
+        field('monitoring.connection_max_age', 'seconds', 3600, maxAge),
+      ],
+      updated_at: '2026-12-01T10:00:00Z',
+      updated_by: 'Bruno',
+    })
+    const renderForm = (s: Settings) => {
+      const save = vi.fn(async () => undefined)
+      render(<SettingsForm settings={s} inherited="padrão do arquivo" own="Alterado" canEdit save={save} />)
+      return { save, user: userEvent.setup() }
+    }
+    const mode = () => screen.getByRole('group', { name: 'Conexão SSH das coletas' })
+
+    it('chooses the persistent connection and edits its parameters, shown only then', async () => {
+      const { save, user } = renderForm(connection())
+      expect(within(mode()).getByRole('button', { name: 'Uma por coleta' })).toHaveAttribute('aria-pressed', 'true')
+      expect(mode()).toHaveAccessibleDescription(expect.stringContaining('Cada coleta abre uma conexão'))
+      expect(screen.getByLabelText('Intervalo de coleta')).toHaveAccessibleDescription(expect.stringContaining('soma dos tempos limite'))
+      expect(screen.queryByLabelText('Verificar a conexão aberta a cada')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Renovar a conexão a cada')).not.toBeInTheDocument()
+
+      await user.click(within(mode()).getByRole('button', { name: 'Persistente' }))
+      expect(mode()).toHaveAccessibleDescription(expect.stringContaining('mantém uma conexão aberta'))
+      expect(screen.getByLabelText('Intervalo de coleta')).toHaveAccessibleDescription(expect.stringContaining('Maior que o tempo limite de comando'))
+      expect(screen.getByLabelText('Renovar a conexão a cada')).toHaveValue(60)
+      const keepalive = screen.getByLabelText('Verificar a conexão aberta a cada')
+      await user.clear(keepalive)
+      await user.type(keepalive, '30')
+      await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+      await waitFor(() =>
+        expect(save).toHaveBeenCalledWith({
+          overrides: {
+            'monitoring.persistent_connections': 1,
+            'monitoring.collect_interval': null,
+            'monitoring.connect_timeout': null,
+            'monitoring.command_timeout': null,
+            'monitoring.keepalive_interval': 30,
+            'monitoring.connection_max_age': null,
+          },
+          expected_updated_at: '2026-12-01T10:00:00Z',
+        }),
+      )
+    })
+
+    it('leaves the hidden parameters as they are when the mode goes back', async () => {
+      const { save, user } = renderForm(connection(7200))
+      await user.click(within(mode()).getByRole('button', { name: 'Persistente' }))
+      const keepalive = screen.getByLabelText('Verificar a conexão aberta a cada')
+      await user.clear(keepalive)
+      await user.type(keepalive, '1') // out of bounds, then hidden: neither checked nor saved
+      await user.click(within(mode()).getByRole('button', { name: 'Uma por coleta' }))
+      expect(screen.getByText('Nenhuma alteração.')).toBeInTheDocument()
+
+      const interval = screen.getByLabelText('Intervalo de coleta')
+      await user.clear(interval)
+      await user.type(interval, '30')
+      await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+      await waitFor(() =>
+        expect(save).toHaveBeenCalledWith({
+          overrides: {
+            'monitoring.persistent_connections': null,
+            'monitoring.collect_interval': 30,
+            'monitoring.connect_timeout': null,
+            'monitoring.command_timeout': null,
+            'monitoring.keepalive_interval': null,
+            'monitoring.connection_max_age': 7200,
+          },
+          expected_updated_at: '2026-12-01T10:00:00Z',
+        }),
+      )
+    })
+  })
+
   it('checks bounds before saving and points to the field', async () => {
     const { puts, user } = setup(() => ok(settings))
     const interval = await screen.findByLabelText('Intervalo de coleta')
     await user.clear(interval)
-    await user.type(interval, '5')
+    await user.type(interval, '4')
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
 
     expect(interval).toHaveAttribute('aria-invalid', 'true')
-    expect(interval).toHaveAccessibleDescription(expect.stringContaining('Use de 10 a 86.400 s'))
+    expect(interval).toHaveAccessibleDescription(expect.stringContaining('Use de 5 a 86.400 s'))
     await waitFor(() => expect(interval).toHaveFocus())
     expect(puts).toHaveLength(0)
   })
